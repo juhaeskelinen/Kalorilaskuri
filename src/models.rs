@@ -109,11 +109,11 @@ fn days_in_month(year: i32, month: u32) -> u32 {
     }
 }
 
-/// Ravintoarvot per 100 g (rakenne vastaa Finelin kenttiä).
+/// Ravintoarvot per 100 g (THL Fineli Rel 20).
 #[derive(Clone, Debug, PartialEq)]
 pub struct FoodItem {
     pub id: u32,
-    pub name: &'static str,
+    pub name: String,
     pub fat: f32,
     pub carbs: f32,
     pub protein: f32,
@@ -168,153 +168,122 @@ impl DiaryEntry {
     }
 }
 
-/// Mock-data suomalaisista peruselintarvikkeista (arvot / 100 g).
-pub fn mock_foods() -> Vec<FoodItem> {
-    vec![
-        FoodItem {
-            id: 1,
-            name: "Kaurahiutale",
-            fat: 7.0,
-            carbs: 56.0,
-            protein: 14.0,
-            fiber: 10.0,
-            kcal: 365.0,
-        },
-        FoodItem {
-            id: 2,
-            name: "Maitorahka, rasvaton",
-            fat: 0.2,
-            carbs: 3.9,
-            protein: 9.8,
-            fiber: 0.0,
-            kcal: 58.0,
-        },
-        FoodItem {
-            id: 3,
-            name: "Ruisleipä, täysjyvä",
-            fat: 1.4,
-            carbs: 42.0,
-            protein: 8.5,
-            fiber: 10.5,
-            kcal: 229.0,
-        },
-        FoodItem {
-            id: 4,
-            name: "Broilerin rintafilee, paistettu",
-            fat: 3.5,
-            carbs: 0.0,
-            protein: 29.0,
-            fiber: 0.0,
-            kcal: 150.0,
-        },
-        FoodItem {
-            id: 5,
-            name: "Riisi, keitetty",
-            fat: 0.3,
-            carbs: 28.0,
-            protein: 2.7,
-            fiber: 0.4,
-            kcal: 130.0,
-        },
-        FoodItem {
-            id: 6,
-            name: "Lohi, uunissa paistettu",
-            fat: 13.0,
-            carbs: 0.0,
-            protein: 22.0,
-            fiber: 0.0,
-            kcal: 208.0,
-        },
-        FoodItem {
-            id: 7,
-            name: "Kananmuna, keitetty",
-            fat: 10.0,
-            carbs: 0.3,
-            protein: 12.6,
-            fiber: 0.0,
-            kcal: 143.0,
-        },
-        FoodItem {
-            id: 8,
-            name: "Banaani",
-            fat: 0.3,
-            carbs: 20.0,
-            protein: 1.1,
-            fiber: 1.8,
-            kcal: 89.0,
-        },
-        FoodItem {
-            id: 9,
-            name: "Mustikka",
-            fat: 0.6,
-            carbs: 6.4,
-            protein: 0.5,
-            fiber: 3.3,
-            kcal: 44.0,
-        },
-        FoodItem {
-            id: 10,
-            name: "Parsakaali, keitetty",
-            fat: 0.4,
-            carbs: 2.1,
-            protein: 2.8,
-            fiber: 2.9,
-            kcal: 29.0,
-        },
-        FoodItem {
-            id: 11,
-            name: "Oliiviöljy",
-            fat: 100.0,
-            carbs: 0.0,
-            protein: 0.0,
-            fiber: 0.0,
-            kcal: 884.0,
-        },
-        FoodItem {
-            id: 12,
-            name: "Juusto, Edam 17 %",
-            fat: 17.0,
-            carbs: 0.0,
-            protein: 28.0,
-            fiber: 0.0,
-            kcal: 265.0,
-        },
-    ]
+const FINELI_JSON: &str = include_str!("data/fineli.json");
+
+/// Purkaa kompaktin `[[id,"name",fat,carbs,protein,fiber,kcal],...]`-datan ilman lisäkirjastoja.
+pub fn load_fineli_foods() -> Vec<FoodItem> {
+    let bytes = FINELI_JSON.as_bytes();
+    let mut foods = Vec::with_capacity(4300);
+    let mut i = 0;
+
+    while i < bytes.len() {
+        // Etsi rivin alku '[' (ohita uloin '[')
+        if bytes[i] != b'[' || (i + 1 < bytes.len() && bytes[i + 1] == b'[') {
+            i += 1;
+            continue;
+        }
+        i += 1;
+
+        // 1. id
+        let Some((id_str, next)) = read_until(FINELI_JSON, i, b',') else {
+            break;
+        };
+        let Ok(id) = id_str.trim().parse::<u32>() else {
+            i = next + 1;
+            continue;
+        };
+        i = next + 1;
+
+        // 2. "name"
+        if i >= bytes.len() || bytes[i] != b'"' {
+            continue;
+        }
+        i += 1;
+        let mut name = String::new();
+        while i < bytes.len() {
+            let b = bytes[i];
+            if b == b'\\' && i + 1 < bytes.len() {
+                name.push(bytes[i + 1] as char);
+                i += 2;
+                continue;
+            }
+            if b == b'"' {
+                i += 1;
+                break;
+            }
+            let ch = FINELI_JSON[i..].chars().next().unwrap_or(' ');
+            name.push(ch);
+            i += ch.len_utf8();
+        }
+        if i < bytes.len() && bytes[i] == b',' {
+            i += 1;
+        }
+
+        // 3-7. fat, carbs, protein, fiber, kcal
+        let mut nums = [0.0f32; 5];
+        let mut ok = true;
+        for (idx, slot) in nums.iter_mut().enumerate() {
+            let delim = if idx == 4 { b']' } else { b',' };
+            let Some((num_str, next)) = read_until(FINELI_JSON, i, delim) else {
+                ok = false;
+                break;
+            };
+            *slot = num_str.trim().parse::<f32>().unwrap_or(0.0);
+            i = next + 1;
+        }
+        if ok {
+            foods.push(FoodItem {
+                id,
+                name,
+                fat: nums[0],
+                carbs: nums[1],
+                protein: nums[2],
+                fiber: nums[3],
+                kcal: nums[4],
+            });
+        }
+    }
+
+    foods
 }
 
-/// Alustava esimerkkihistoria kolmelle päivälle.
+fn read_until(s: &str, start: usize, delim: u8) -> Option<(&str, usize)> {
+    let pos = s.as_bytes()[start..].iter().position(|&b| b == delim)?;
+    let end = start + pos;
+    Some((&s[start..end], end))
+}
+
+/// Alustava esimerkkihistoria kolmelle päivälle oikeilla Fineli-riveillä.
 pub fn mock_initial_diary(foods: &[FoodItem], today: SimpleDate) -> Vec<DiaryEntry> {
-    let find = |id: u32| foods.iter().find(|f| f.id == id).cloned();
+    let find_name = |needle: &str| {
+        let lower = needle.to_lowercase();
+        foods
+            .iter()
+            .find(|f| f.name.to_lowercase().starts_with(&lower))
+            .or_else(|| foods.iter().find(|f| f.name.to_lowercase().contains(&lower)))
+            .cloned()
+    };
+
     let yesterday = today.add_days(-1);
     let two_days_ago = today.add_days(-2);
 
     let seed = [
-        // Tänään
-        (today, MealPeriod::Aamu, 1, 60.0),
-        (today, MealPeriod::Aamu, 9, 100.0),
-        (today, MealPeriod::Aamupaiva, 8, 120.0),
-        (today, MealPeriod::Paiva, 4, 150.0),
-        (today, MealPeriod::Paiva, 5, 180.0),
-        (today, MealPeriod::Iltapaiva, 2, 250.0),
-        (today, MealPeriod::Ilta, 3, 60.0),
-        (today, MealPeriod::Ilta, 12, 30.0),
-        // Eilen
-        (yesterday, MealPeriod::Aamu, 7, 110.0),
-        (yesterday, MealPeriod::Aamu, 3, 65.0),
-        (yesterday, MealPeriod::Paiva, 6, 160.0),
-        (yesterday, MealPeriod::Paiva, 10, 150.0),
-        (yesterday, MealPeriod::Iltapaiva, 8, 115.0),
-        (yesterday, MealPeriod::Ilta, 2, 200.0),
-        // Toissapäivänä
-        (two_days_ago, MealPeriod::Aamu, 1, 50.0),
-        (two_days_ago, MealPeriod::Paiva, 4, 180.0),
-        (two_days_ago, MealPeriod::Paiva, 11, 10.0),
-        (two_days_ago, MealPeriod::Ilta, 3, 90.0),
+        (today, MealPeriod::Aamu, "kaurahiutale", 60.0),
+        (today, MealPeriod::Aamu, "mustikka", 100.0),
+        (today, MealPeriod::Aamupaiva, "banaani", 120.0),
+        (today, MealPeriod::Paiva, "broileri, rintafilee", 150.0),
+        (today, MealPeriod::Paiva, "riisi, keitetty", 180.0),
+        (today, MealPeriod::Iltapaiva, "maitorahka", 250.0),
+        (today, MealPeriod::Ilta, "ruisleipä", 60.0),
+        (yesterday, MealPeriod::Aamu, "kananmuna", 110.0),
+        (yesterday, MealPeriod::Paiva, "lohi", 160.0),
+        (two_days_ago, MealPeriod::Aamu, "kaurahiutale", 50.0),
+        (two_days_ago, MealPeriod::Ilta, "ruisleipä", 90.0),
     ];
 
     let mut entries = Vec::new();
-    for (idx, (date, period, id, grams)) in seed.into_iter().enumerate() {
-        if let Some(food) = find(id) {
+    for (idx, (date, period, name, grams)) in seed.into_iter().enumerate() {
+        if let Some(food) = find_name(name) {
             entries.push(DiaryEntry {
                 entry_id: (idx + 1) as u64,
                 date,

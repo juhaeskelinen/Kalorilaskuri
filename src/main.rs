@@ -5,7 +5,7 @@ mod models;
 mod views;
 
 use components::ui::Badge;
-use models::{mock_foods, mock_initial_diary, DiaryEntry, FoodItem, MealPeriod, SimpleDate};
+use models::{load_fineli_foods, mock_initial_diary, DiaryEntry, FoodItem, MealPeriod, SimpleDate};
 use views::diary::DiaryView;
 use views::food_table::FoodTableView;
 
@@ -24,8 +24,8 @@ fn main() {
 
 #[component]
 fn App() -> Element {
-    let foods = use_signal(mock_foods);
-    let mut diary = use_signal(|| mock_initial_diary(&mock_foods(), TODAY));
+    let foods = use_signal(load_fineli_foods);
+    let mut diary = use_signal(|| mock_initial_diary(&foods.peek(), TODAY));
     let mut next_id = use_signal(|| 100u64);
     let mut active_tab = use_signal(|| ActiveTab::Diary);
     let mut selected_date = use_signal(|| TODAY);
@@ -81,7 +81,7 @@ fn App() -> Element {
                     h1 { class: "app-title", "Kalorilaskuri" }
                     p { class: "app-subtitle", "Päiväkirja & ravintoarvotaulukko" }
                 }
-                Badge { "Mock-data" }
+                Badge { "Fineli Rel 20" }
             }
 
             // Välilehdet (Päiväkirja / Taulukko)

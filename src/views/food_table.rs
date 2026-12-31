@@ -3,6 +3,8 @@ use dioxus::prelude::*;
 use crate::components::ui::{Badge, Button, ButtonSize, ButtonVariant, Card, CardContent, CardHeader};
 use crate::models::{fmt_kcal, fmt_macro, FoodItem, MealPeriod, SimpleDate};
 
+const MAX_VISIBLE_ROWS: usize = 50;
+
 #[component]
 pub fn FoodTableView(
     foods: Vec<FoodItem>,
@@ -13,14 +15,26 @@ pub fn FoodTableView(
 ) -> Element {
     let mut query = use_signal(String::new);
 
+    let total_count = foods.len();
     let filter = query().trim().to_lowercase();
-    let filtered: Vec<FoodItem> = if filter.is_empty() {
-        foods
+
+    let (matches, total_matches): (Vec<FoodItem>, usize) = if filter.is_empty() {
+        (foods.into_iter().take(MAX_VISIBLE_ROWS).collect(), total_count)
     } else {
-        foods
-            .into_iter()
-            .filter(|f| f.name.to_lowercase().contains(&filter))
-            .collect()
+        let mut starts = Vec::new();
+        let mut contains = Vec::new();
+        for f in foods {
+            let lower = f.name.to_lowercase();
+            if lower.starts_with(&filter) {
+                starts.push(f);
+            } else if lower.contains(&filter) {
+                contains.push(f);
+            }
+        }
+        starts.extend(contains);
+        let match_len = starts.len();
+        starts.truncate(MAX_VISIBLE_ROWS);
+        (starts, match_len)
     };
 
     rsx! {
@@ -32,7 +46,7 @@ pub fn FoodTableView(
                         "Arvot / 100 g · Lisätään: {selected_date.to_fi()}"
                     }
                 }
-                Badge { "{filtered.len()} kpl" }
+                Badge { "{total_matches} kpl" }
             }
 
             CardContent {
@@ -40,7 +54,7 @@ pub fn FoodTableView(
                     input {
                         class: "ui-input",
                         r#type: "search",
-                        placeholder: "Hae elintarviketta...",
+                        placeholder: "Hae {total_count} elintarvikkeesta...",
                         value: "{query}",
                         oninput: move |evt| query.set(evt.value()),
                     }
@@ -76,12 +90,12 @@ pub fn FoodTableView(
                             }
                         }
                         tbody {
-                            if filtered.is_empty() {
+                            if matches.is_empty() {
                                 tr {
                                     td { colspan: 6, class: "empty-state", "Ei hakutuloksia." }
                                 }
                             }
-                            for food in filtered {
+                            for food in matches {
                                 {
                                     let food_for_btn = food.clone();
                                     rsx! {
@@ -107,6 +121,11 @@ pub fn FoodTableView(
                                 }
                             }
                         }
+                    }
+                }
+                if total_matches > MAX_VISIBLE_ROWS {
+                    div { class: "period-empty",
+                        "Näytetään {MAX_VISIBLE_ROWS} / {total_matches} tulosta — tarkenna hakua."
                     }
                 }
                 div { class: "legend-row",
