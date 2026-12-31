@@ -1,7 +1,15 @@
 use dioxus::prelude::*;
 
 use crate::components::ui::{Badge, Button, ButtonSize, ButtonVariant, Card, CardContent, CardHeader};
-use crate::models::{fmt_kcal, fmt_macro, DiaryEntry, Macros, MealPeriod, SimpleDate};
+use crate::models::{fmt_kcal, fmt_macro, DiaryEntry, FoodItem, Macros, MealPeriod, SimpleDate};
+
+fn parse_num(s: &str) -> f32 {
+    s.trim()
+        .replace(',', ".")
+        .parse::<f32>()
+        .unwrap_or(0.0)
+        .max(0.0)
+}
 
 #[component]
 pub fn DiaryView(
@@ -10,9 +18,18 @@ pub fn DiaryView(
     entries: Vec<DiaryEntry>,
     on_change_date: EventHandler<SimpleDate>,
     on_update_grams: EventHandler<(u64, f32)>,
+    on_edit_food: EventHandler<(u64, FoodItem)>,
     on_remove: EventHandler<u64>,
     on_add_for_period: EventHandler<MealPeriod>,
 ) -> Element {
+    let mut editing_entry_id = use_signal(|| None::<u64>);
+    let mut edit_name = use_signal(String::new);
+    let mut edit_fat = use_signal(String::new);
+    let mut edit_carbs = use_signal(String::new);
+    let mut edit_protein = use_signal(String::new);
+    let mut edit_fiber = use_signal(String::new);
+    let mut edit_kcal = use_signal(String::new);
+
     let day_entries: Vec<DiaryEntry> = entries
         .into_iter()
         .filter(|e| e.date == selected_date)
@@ -146,11 +163,14 @@ pub fn DiaryView(
                                             for entry in period_entries {
                                                 {
                                                     let m = entry.macros();
-                                                    let id_for_input = entry.entry_id;
-                                                    let id_for_remove = entry.entry_id;
+                                                    let entry_id = entry.entry_id;
+                                                    let is_editing = editing_entry_id() == Some(entry_id);
+                                                    let food_for_edit = entry.food.clone();
+                                                    let food_id = entry.food.id;
                                                     let grams_str = format!("{:.0}", entry.grams);
+
                                                     rsx! {
-                                                        tr { key: "{entry.entry_id}",
+                                                        tr { key: "{entry_id}",
                                                             td {
                                                                 div { class: "item-name-cell",
                                                                     span { class: "item-name", "{entry.food.name}" }
@@ -164,15 +184,44 @@ pub fn DiaryView(
                                                                             value: "{grams_str}",
                                                                             oninput: move |evt| {
                                                                                 if let Ok(val) = evt.value().replace(',', ".").parse::<f32>() {
-                                                                                    on_update_grams.call((id_for_input, val.max(0.0)));
+                                                                                    on_update_grams.call((entry_id, val.max(0.0)));
                                                                                 }
                                                                             },
                                                                         }
                                                                         span { class: "item-meta", "g" }
                                                                         Button {
+                                                                            variant: ButtonVariant::Ghost,
+                                                                            size: ButtonSize::Icon,
+                                                                            onclick: move |_| {
+                                                                                if is_editing {
+                                                                                    editing_entry_id.set(None);
+                                                                                } else {
+                                                                                    edit_name.set(food_for_edit.name.clone());
+                                                                                    edit_fat.set(format!("{:.1}", food_for_edit.fat));
+                                                                                    edit_carbs.set(format!("{:.1}", food_for_edit.carbs));
+                                                                                    edit_protein.set(format!("{:.1}", food_for_edit.protein));
+                                                                                    edit_fiber.set(format!("{:.1}", food_for_edit.fiber));
+                                                                                    edit_kcal.set(format!("{:.0}", food_for_edit.kcal));
+                                                                                    editing_entry_id.set(Some(entry_id));
+                                                                                }
+                                                                            },
+                                                                            svg {
+                                                                                width: "14",
+                                                                                height: "14",
+                                                                                view_box: "0 0 24 24",
+                                                                                fill: "none",
+                                                                                stroke: "currentColor",
+                                                                                stroke_width: "2",
+                                                                                stroke_linecap: "round",
+                                                                                stroke_linejoin: "round",
+                                                                                path { d: "M12 20h9" }
+                                                                                path { d: "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" }
+                                                                            }
+                                                                        }
+                                                                        Button {
                                                                             variant: ButtonVariant::Destructive,
                                                                             size: ButtonSize::Icon,
-                                                                            onclick: move |_| on_remove.call(id_for_remove),
+                                                                            onclick: move |_| on_remove.call(entry_id),
                                                                             svg {
                                                                                 width: "15",
                                                                                 height: "15",
@@ -197,6 +246,110 @@ pub fn DiaryView(
                                                             td { class: "col-protein", "{fmt_macro(m.protein)}" }
                                                             td { class: "col-fiber", "{fmt_macro(m.fiber)}" }
                                                             td { class: "col-kcal", "{fmt_kcal(m.kcal)}" }
+                                                        }
+
+                                                        if is_editing {
+                                                            tr { key: "edit-{entry_id}",
+                                                                td { colspan: 6, class: "edit-row-cell",
+                                                                    div { class: "food-edit-form",
+                                                                        p { class: "ui-card-description", "Muokkaa / 100 g (tallentuu omiin)" }
+                                                                        input {
+                                                                            class: "ui-input",
+                                                                            r#type: "text",
+                                                                            value: "{edit_name}",
+                                                                            oninput: move |evt| edit_name.set(evt.value()),
+                                                                        }
+                                                                        div { class: "macro-input-grid",
+                                                                            label { class: "macro-field",
+                                                                                span { class: "col-fat", "R (g)" }
+                                                                                input {
+                                                                                    class: "ui-input",
+                                                                                    r#type: "number",
+                                                                                    step: "0.1",
+                                                                                    min: "0",
+                                                                                    value: "{edit_fat}",
+                                                                                    oninput: move |evt| edit_fat.set(evt.value()),
+                                                                                }
+                                                                            }
+                                                                            label { class: "macro-field",
+                                                                                span { class: "col-carbs", "HH (g)" }
+                                                                                input {
+                                                                                    class: "ui-input",
+                                                                                    r#type: "number",
+                                                                                    step: "0.1",
+                                                                                    min: "0",
+                                                                                    value: "{edit_carbs}",
+                                                                                    oninput: move |evt| edit_carbs.set(evt.value()),
+                                                                                }
+                                                                            }
+                                                                            label { class: "macro-field",
+                                                                                span { class: "col-protein", "P (g)" }
+                                                                                input {
+                                                                                    class: "ui-input",
+                                                                                    r#type: "number",
+                                                                                    step: "0.1",
+                                                                                    min: "0",
+                                                                                    value: "{edit_protein}",
+                                                                                    oninput: move |evt| edit_protein.set(evt.value()),
+                                                                                }
+                                                                            }
+                                                                            label { class: "macro-field",
+                                                                                span { class: "col-fiber", "K (g)" }
+                                                                                input {
+                                                                                    class: "ui-input",
+                                                                                    r#type: "number",
+                                                                                    step: "0.1",
+                                                                                    min: "0",
+                                                                                    value: "{edit_fiber}",
+                                                                                    oninput: move |evt| edit_fiber.set(evt.value()),
+                                                                                }
+                                                                            }
+                                                                            label { class: "macro-field",
+                                                                                span { class: "col-kcal", "kcal" }
+                                                                                input {
+                                                                                    class: "ui-input",
+                                                                                    r#type: "number",
+                                                                                    step: "1",
+                                                                                    min: "0",
+                                                                                    value: "{edit_kcal}",
+                                                                                    oninput: move |evt| edit_kcal.set(evt.value()),
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                        div { class: "form-actions",
+                                                                            Button {
+                                                                                variant: ButtonVariant::Primary,
+                                                                                size: ButtonSize::Sm,
+                                                                                disabled: edit_name().trim().is_empty(),
+                                                                                onclick: move |_| {
+                                                                                    let name = edit_name().trim().to_string();
+                                                                                    if !name.is_empty() {
+                                                                                        let updated = FoodItem {
+                                                                                            id: food_id,
+                                                                                            name,
+                                                                                            fat: parse_num(&edit_fat()),
+                                                                                            carbs: parse_num(&edit_carbs()),
+                                                                                            protein: parse_num(&edit_protein()),
+                                                                                            fiber: parse_num(&edit_fiber()),
+                                                                                            kcal: parse_num(&edit_kcal()),
+                                                                                            is_custom: true,
+                                                                                        };
+                                                                                        on_edit_food.call((entry_id, updated));
+                                                                                        editing_entry_id.set(None);
+                                                                                    }
+                                                                                },
+                                                                                "Tallenna"
+                                                                            }
+                                                                            Button {
+                                                                                variant: ButtonVariant::Ghost,
+                                                                                size: ButtonSize::Sm,
+                                                                                onclick: move |_| editing_entry_id.set(None),
+                                                                                "Peruuta"
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
                                                         }
                                                     }
                                                 }

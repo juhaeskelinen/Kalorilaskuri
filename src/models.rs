@@ -17,6 +17,17 @@ impl MealPeriod {
         MealPeriod::Ilta,
     ];
 
+    /// Arvaa päivän jakson paikallisesta kellonajasta (tunnit 0..23).
+    pub fn from_hour(hour: u32) -> Self {
+        match hour {
+            5..=9 => MealPeriod::Aamu,
+            10..=11 => MealPeriod::Aamupaiva,
+            12..=14 => MealPeriod::Paiva,
+            15..=17 => MealPeriod::Iltapaiva,
+            _ => MealPeriod::Ilta,
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             MealPeriod::Aamu => "Aamu",
@@ -109,7 +120,7 @@ fn days_in_month(year: i32, month: u32) -> u32 {
     }
 }
 
-/// Ravintoarvot per 100 g (THL Fineli Rel 20).
+/// Ravintoarvot per 100 g (THL Fineli Rel 20 tai käyttäjän oma/muokattu rivi).
 #[derive(Clone, Debug, PartialEq)]
 pub struct FoodItem {
     pub id: u32,
@@ -119,6 +130,7 @@ pub struct FoodItem {
     pub protein: f32,
     pub fiber: f32,
     pub kcal: f32,
+    pub is_custom: bool,
 }
 
 impl FoodItem {
@@ -172,8 +184,12 @@ const FINELI_JSON: &str = include_str!("data/fineli.json");
 
 /// Purkaa kompaktin `[[id,"name",fat,carbs,protein,fiber,kcal],...]`-datan ilman lisäkirjastoja.
 pub fn load_fineli_foods() -> Vec<FoodItem> {
-    let bytes = FINELI_JSON.as_bytes();
-    let mut foods = Vec::with_capacity(4300);
+    parse_compact_foods(FINELI_JSON, false)
+}
+
+pub fn parse_compact_foods(input: &str, is_custom: bool) -> Vec<FoodItem> {
+    let bytes = input.as_bytes();
+    let mut foods = Vec::new();
     let mut i = 0;
 
     while i < bytes.len() {
@@ -185,7 +201,7 @@ pub fn load_fineli_foods() -> Vec<FoodItem> {
         i += 1;
 
         // 1. id
-        let Some((id_str, next)) = read_until(FINELI_JSON, i, b',') else {
+        let Some((id_str, next)) = read_until(input, i, b',') else {
             break;
         };
         let Ok(id) = id_str.trim().parse::<u32>() else {
@@ -211,7 +227,7 @@ pub fn load_fineli_foods() -> Vec<FoodItem> {
                 i += 1;
                 break;
             }
-            let ch = FINELI_JSON[i..].chars().next().unwrap_or(' ');
+            let ch = input[i..].chars().next().unwrap_or(' ');
             name.push(ch);
             i += ch.len_utf8();
         }
@@ -224,7 +240,7 @@ pub fn load_fineli_foods() -> Vec<FoodItem> {
         let mut ok = true;
         for (idx, slot) in nums.iter_mut().enumerate() {
             let delim = if idx == 4 { b']' } else { b',' };
-            let Some((num_str, next)) = read_until(FINELI_JSON, i, delim) else {
+            let Some((num_str, next)) = read_until(input, i, delim) else {
                 ok = false;
                 break;
             };
@@ -240,6 +256,7 @@ pub fn load_fineli_foods() -> Vec<FoodItem> {
                 protein: nums[2],
                 fiber: nums[3],
                 kcal: nums[4],
+                is_custom,
             });
         }
     }

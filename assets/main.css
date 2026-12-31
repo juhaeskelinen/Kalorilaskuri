@@ -534,3 +534,62 @@ body {
   color: var(--primary-foreground);
   border-color: var(--primary);
 }
+
+/* Custom food form & export controls */
+.export-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.export-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.food-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.7rem 0.75rem;
+  background-color: var(--muted);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.macro-input-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.35rem;
+}
+
+.macro-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.macro-field .ui-input {
+  height: 2.15rem;
+  padding: 0 0.3rem;
+  font-size: 0.875rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.edit-row-cell {
+  padding: 0 !important;
+  text-align: left !important;
+  white-space: normal !important;
+}
