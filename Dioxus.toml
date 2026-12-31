@@ -1,0 +1,13 @@
+[application]
+name = "kalorilaskuri"
+default_platform = "web"
+
+[web.app]
+title = "Kalorilaskuri"
+
+[web.resource]
+style = []
+script = []
+
+[web.resource.dev]
+script = []
