@@ -1,6 +1,8 @@
 use dioxus::prelude::*;
 
-use crate::components::ui::{Badge, Button, ButtonSize, ButtonVariant, Card, CardContent, CardHeader};
+use crate::components::ui::{
+    Badge, Button, ButtonSize, ButtonVariant, Card, CardContent, CardHeader,
+};
 use crate::models::{fmt_kcal, fmt_macro, FoodItem, MealPeriod, SimpleDate};
 
 const MAX_VISIBLE_ROWS: usize = 50;
@@ -24,7 +26,6 @@ pub fn FoodTableView(
     on_add: EventHandler<(FoodItem, f32, MealPeriod)>,
     on_create_new: EventHandler<(String, f32, f32, f32, f32, f32, MealPeriod)>,
     on_export_csv: EventHandler<()>,
-    on_export_json: EventHandler<()>,
 ) -> Element {
     let mut query = use_signal(String::new);
     let mut show_new_form = use_signal(|| false);
@@ -131,12 +132,6 @@ pub fn FoodTableView(
                                     size: ButtonSize::Sm,
                                     onclick: move |_| on_export_csv.call(()),
                                     "CSV"
-                                }
-                                Button {
-                                    variant: ButtonVariant::Outline,
-                                    size: ButtonSize::Sm,
-                                    onclick: move |_| on_export_json.call(()),
-                                    "JSON"
                                 }
                             }
                         }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "kalorilaskuri-v1";
+const CACHE_NAME = "kalorilaskuri-v2";
 const CORE_ASSETS = ["./", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -12,7 +12,11 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith("kalorilaskuri-") && key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
       .then(() => self.clients.claim())
   );

@@ -1,6 +1,8 @@
 use dioxus::prelude::*;
 
-use crate::components::ui::{Badge, Button, ButtonSize, ButtonVariant, Card, CardContent, CardHeader};
+use crate::components::ui::{
+    Badge, Button, ButtonSize, ButtonVariant, Card, CardContent, CardHeader,
+};
 use crate::models::{fmt_kcal, fmt_macro, DiaryEntry, FoodItem, Macros, MealPeriod, SimpleDate};
 
 fn parse_num(s: &str) -> f32 {
@@ -96,7 +98,7 @@ pub fn DiaryView(
                         span { class: "summary-value col-fat", "{fmt_macro(totals.fat)}" }
                     }
                     div { class: "summary-cell",
-                        span { class: "summary-label col-carbs", "HH (g)" }
+                        span { class: "summary-label col-carbs", "H (g)" }
                         span { class: "summary-value col-carbs", "{fmt_macro(totals.carbs)}" }
                     }
                     div { class: "summary-cell",
@@ -148,17 +150,7 @@ pub fn DiaryView(
                         if !period_entries.is_empty() {
                             CardContent { flush: true,
                                 div { class: "ui-table-wrap",
-                                    table { class: "ui-table",
-                                        thead {
-                                            tr {
-                                                th { "Nimi" }
-                                                th { class: "col-fat", title: "Rasva (g)", "R" }
-                                                th { class: "col-carbs", title: "Hiilihydraatit (g)", "HH" }
-                                                th { class: "col-protein", title: "Proteiinit (g)", "P" }
-                                                th { class: "col-fiber", title: "Kuidut (g)", "K" }
-                                                th { class: "col-kcal", title: "Kalorit (kcal)", "kcal" }
-                                            }
-                                        }
+                                    table { class: "ui-table diary-table",
                                         tbody {
                                             for entry in period_entries {
                                                 {
@@ -171,81 +163,87 @@ pub fn DiaryView(
 
                                                     rsx! {
                                                         tr { key: "{entry_id}",
-                                                            td {
+                                                            td { colspan: 6, class: "diary-entry-cell",
                                                                 div { class: "item-name-cell",
-                                                                    span { class: "item-name", "{entry.food.name}" }
-                                                                    div { class: "entry-controls",
-                                                                        input {
-                                                                            class: "ui-input ui-input--compact",
-                                                                            r#type: "number",
-                                                                            min: "0",
-                                                                            step: "5",
-                                                                            aria_label: "Määrä grammoina",
-                                                                            value: "{grams_str}",
-                                                                            oninput: move |evt| {
-                                                                                if let Ok(val) = evt.value().replace(',', ".").parse::<f32>() {
-                                                                                    on_update_grams.call((entry_id, val.max(0.0)));
-                                                                                }
-                                                                            },
-                                                                        }
-                                                                        span { class: "item-meta", "g" }
-                                                                        Button {
-                                                                            variant: ButtonVariant::Ghost,
-                                                                            size: ButtonSize::Icon,
-                                                                            onclick: move |_| {
-                                                                                if is_editing {
-                                                                                    editing_entry_id.set(None);
-                                                                                } else {
-                                                                                    edit_name.set(food_for_edit.name.clone());
-                                                                                    edit_fat.set(format!("{:.1}", food_for_edit.fat));
-                                                                                    edit_carbs.set(format!("{:.1}", food_for_edit.carbs));
-                                                                                    edit_protein.set(format!("{:.1}", food_for_edit.protein));
-                                                                                    edit_fiber.set(format!("{:.1}", food_for_edit.fiber));
-                                                                                    edit_kcal.set(format!("{:.0}", food_for_edit.kcal));
-                                                                                    editing_entry_id.set(Some(entry_id));
-                                                                                }
-                                                                            },
-                                                                            svg {
-                                                                                width: "14",
-                                                                                height: "14",
-                                                                                view_box: "0 0 24 24",
-                                                                                fill: "none",
-                                                                                stroke: "currentColor",
-                                                                                stroke_width: "2",
-                                                                                stroke_linecap: "round",
-                                                                                stroke_linejoin: "round",
-                                                                                path { d: "M12 20h9" }
-                                                                                path { d: "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" }
+                                                                    div { class: "item-name-row",
+                                                                        span { class: "item-name", "{entry.food.name}" }
+                                                                        div { class: "entry-controls",
+                                                                            input {
+                                                                                class: "ui-input ui-input--compact",
+                                                                                r#type: "number",
+                                                                                min: "0",
+                                                                                step: "5",
+                                                                                aria_label: "Määrä grammoina",
+                                                                                value: "{grams_str}",
+                                                                                oninput: move |evt| {
+                                                                                    if let Ok(val) = evt.value().replace(',', ".").parse::<f32>() {
+                                                                                        on_update_grams.call((entry_id, val.max(0.0)));
+                                                                                    }
+                                                                                },
                                                                             }
+                                                                            span { class: "item-meta", "g" }
                                                                         }
-                                                                        Button {
-                                                                            variant: ButtonVariant::Destructive,
-                                                                            size: ButtonSize::Icon,
-                                                                            onclick: move |_| on_remove.call(entry_id),
-                                                                            svg {
-                                                                                width: "15",
-                                                                                height: "15",
-                                                                                view_box: "0 0 24 24",
-                                                                                fill: "none",
-                                                                                stroke: "currentColor",
-                                                                                stroke_width: "2",
-                                                                                stroke_linecap: "round",
-                                                                                stroke_linejoin: "round",
-                                                                                path { d: "M3 6h18" }
-                                                                                path { d: "M8 6V4h8v2" }
-                                                                                path { d: "M19 6l-1 14H6L5 6" }
-                                                                                path { d: "M10 11v6" }
-                                                                                path { d: "M14 11v6" }
+                                                                        div { class: "diary-row-actions",
+                                                                            Button {
+                                                                                variant: ButtonVariant::Ghost,
+                                                                                size: ButtonSize::Icon,
+                                                                                onclick: move |_| {
+                                                                                    if is_editing {
+                                                                                        editing_entry_id.set(None);
+                                                                                    } else {
+                                                                                        edit_name.set(food_for_edit.name.clone());
+                                                                                        edit_fat.set(format!("{:.1}", food_for_edit.fat));
+                                                                                        edit_carbs.set(format!("{:.1}", food_for_edit.carbs));
+                                                                                        edit_protein.set(format!("{:.1}", food_for_edit.protein));
+                                                                                        edit_fiber.set(format!("{:.1}", food_for_edit.fiber));
+                                                                                        edit_kcal.set(format!("{:.0}", food_for_edit.kcal));
+                                                                                        editing_entry_id.set(Some(entry_id));
+                                                                                    }
+                                                                                },
+                                                                                svg {
+                                                                                    width: "14",
+                                                                                    height: "14",
+                                                                                    view_box: "0 0 24 24",
+                                                                                    fill: "none",
+                                                                                    stroke: "currentColor",
+                                                                                    stroke_width: "2",
+                                                                                    stroke_linecap: "round",
+                                                                                    stroke_linejoin: "round",
+                                                                                    path { d: "M12 20h9" }
+                                                                                    path { d: "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" }
+                                                                                }
+                                                                            }
+                                                                            Button {
+                                                                                variant: ButtonVariant::Destructive,
+                                                                                size: ButtonSize::Icon,
+                                                                                onclick: move |_| on_remove.call(entry_id),
+                                                                                svg {
+                                                                                    width: "15",
+                                                                                    height: "15",
+                                                                                    view_box: "0 0 24 24",
+                                                                                    fill: "none",
+                                                                                    stroke: "currentColor",
+                                                                                    stroke_width: "2",
+                                                                                    stroke_linecap: "round",
+                                                                                    stroke_linejoin: "round",
+                                                                                    path { d: "M3 6h18" }
+                                                                                    path { d: "M8 6V4h8v2" }
+                                                                                    path { d: "M19 6l-1 14H6L5 6" }
+                                                                                    path { d: "M10 11v6" }
+                                                                                    path { d: "M14 11v6" }
+                                                                                }
                                                                             }
                                                                         }
                                                                     }
                                                                 }
+                                                                div { class: "diary-macro-values",
+                                                                    div { class: "diary-macro-value col-fat", "{fmt_macro(m.fat)}" }
+                                                                    div { class: "diary-macro-value col-carbs", "{fmt_macro(m.carbs)}" }
+                                                                    div { class: "diary-macro-value col-protein", "{fmt_macro(m.protein)}" }
+                                                                    div { class: "diary-macro-value col-fiber", "{fmt_macro(m.fiber)}" }
+                                                                    div { class: "diary-macro-value col-kcal", "{fmt_kcal(m.kcal)}" }
+                                                                }
                                                             }
-                                                            td { class: "col-fat", "{fmt_macro(m.fat)}" }
-                                                            td { class: "col-carbs", "{fmt_macro(m.carbs)}" }
-                                                            td { class: "col-protein", "{fmt_macro(m.protein)}" }
-                                                            td { class: "col-fiber", "{fmt_macro(m.fiber)}" }
-                                                            td { class: "col-kcal", "{fmt_kcal(m.kcal)}" }
                                                         }
 
                                                         if is_editing {
@@ -272,7 +270,7 @@ pub fn DiaryView(
                                                                                 }
                                                                             }
                                                                             label { class: "macro-field",
-                                                                                span { class: "col-carbs", "HH (g)" }
+                                                                                span { class: "col-carbs", "H (g)" }
                                                                                 input {
                                                                                     class: "ui-input",
                                                                                     r#type: "number",

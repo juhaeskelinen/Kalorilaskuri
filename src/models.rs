@@ -1,5 +1,7 @@
 /// Päivän jaksot.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum MealPeriod {
     Aamu,
     Aamupaiva,
@@ -40,7 +42,9 @@ impl MealPeriod {
 }
 
 /// Kevyt päivämäärätyyppi (YYYY-MM-DD) ilman lisäriippuvuuksia.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct SimpleDate {
     pub year: i32,
     pub month: u32,
@@ -121,7 +125,7 @@ fn days_in_month(year: i32, month: u32) -> u32 {
 }
 
 /// Ravintoarvot per 100 g (THL Fineli Rel 20 tai käyttäjän oma/muokattu rivi).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FoodItem {
     pub id: u32,
     pub name: String,
@@ -165,7 +169,7 @@ impl Macros {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DiaryEntry {
     pub entry_id: u64,
     pub date: SimpleDate,
@@ -277,7 +281,11 @@ pub fn mock_initial_diary(foods: &[FoodItem], today: SimpleDate) -> Vec<DiaryEnt
         foods
             .iter()
             .find(|f| f.name.to_lowercase().starts_with(&lower))
-            .or_else(|| foods.iter().find(|f| f.name.to_lowercase().contains(&lower)))
+            .or_else(|| {
+                foods
+                    .iter()
+                    .find(|f| f.name.to_lowercase().contains(&lower))
+            })
             .cloned()
     };
 
