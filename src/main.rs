@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 
 mod components;
 mod models;
+mod openfoodfacts;
 mod storage;
 mod views;
 
@@ -167,8 +168,9 @@ fn App() -> Element {
         }
     };
 
-    let create_new_food = move |(name, fat, carbs, protein, fiber, kcal, period): (
+    let create_new_food = move |(name, fat, carbs, protein, fiber, salt, kcal, period): (
         String,
+        f32,
         f32,
         f32,
         f32,
@@ -194,6 +196,7 @@ fn App() -> Element {
             carbs,
             protein,
             fiber,
+            salt,
             kcal,
             is_custom: true,
         };
@@ -334,7 +337,7 @@ fn App() -> Element {
         }
     };
 
-    let mut import_foods = move |event: FormEvent| {
+    let import_foods = move |event: FormEvent| {
         let Some(file) = event.files().into_iter().next() else {
             return;
         };
@@ -411,7 +414,7 @@ fn App() -> Element {
         });
     };
 
-    let mut import_diary = move |event: FormEvent| {
+    let import_diary = move |event: FormEvent| {
         if !require_loaded_store(custom_store_loaded(), "Ruoka-aineet", data_status) {
             return;
         }
@@ -508,7 +511,7 @@ fn App() -> Element {
         .into_iter()
         .filter(|e| e.date == selected_date())
         .collect();
-    today_sorted.sort_by(|a, b| b.entry_id.cmp(&a.entry_id));
+    today_sorted.sort_by_key(|a| std::cmp::Reverse(a.entry_id));
     for e in today_sorted {
         if !recent_food_ids.contains(&e.food.id) {
             recent_food_ids.push(e.food.id);
@@ -525,6 +528,7 @@ fn App() -> Element {
         document::Link { rel: "icon", r#type: "image/svg+xml", href: "icon.svg" }
         document::Link { rel: "apple-touch-icon", href: "icon-192.png" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
+        document::Script { src: "barcode.js" }
         document::Script {
             r#"if ('serviceWorker' in navigator) {{
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {{}}));
@@ -628,7 +632,7 @@ fn App() -> Element {
                                 class: "backup-file-input",
                                 r#type: "file",
                                 accept: ".json,application/json",
-                                onchange: move |event| import_foods(event),
+                                onchange: import_foods,
                             }
                             Button {
                                 variant: ButtonVariant::Outline,
@@ -646,7 +650,7 @@ fn App() -> Element {
                                 class: "backup-file-input",
                                 r#type: "file",
                                 accept: ".json,application/json",
-                                onchange: move |event| import_diary(event),
+                                onchange: import_diary,
                             }
                             Button {
                                 variant: ButtonVariant::Outline,

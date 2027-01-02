@@ -290,7 +290,7 @@ body {
 .ui-table td:first-child {
   padding-left: 0.75rem;
   text-align: left;
-  width: 37%;
+  width: 33%;
 }
 
 .ui-table th:not(:first-child),
@@ -301,16 +301,18 @@ body {
 }
 
 .ui-table th:nth-child(2),
-.ui-table td:nth-child(2) { width: 11.5%; }
+.ui-table td:nth-child(2) { width: 9.5%; }
 .ui-table th:nth-child(3),
-.ui-table td:nth-child(3) { width: 11.5%; }
+.ui-table td:nth-child(3) { width: 9.5%; }
 .ui-table th:nth-child(4),
-.ui-table td:nth-child(4) { width: 11.5%; }
+.ui-table td:nth-child(4) { width: 9.5%; }
 .ui-table th:nth-child(5),
-.ui-table td:nth-child(5) { width: 11.5%; }
+.ui-table td:nth-child(5) { width: 9.5%; }
 .ui-table th:nth-child(6),
-.ui-table td:nth-child(6) {
-  width: 17%;
+.ui-table td:nth-child(6) { width: 9.5%; }
+.ui-table th:nth-child(7),
+.ui-table td:nth-child(7) {
+  width: 19.5%;
   padding-right: 0.75rem;
 }
 
@@ -413,8 +415,8 @@ body {
 /* Diary Summary Strip */
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 0.35rem;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.25rem;
   text-align: center;
 }
 
@@ -624,7 +626,7 @@ body {
 
 .macro-input-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.35rem;
 }
 

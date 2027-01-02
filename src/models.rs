@@ -133,6 +133,7 @@ pub struct FoodItem {
     pub carbs: f32,
     pub protein: f32,
     pub fiber: f32,
+    pub salt: f32,
     pub kcal: f32,
     pub is_custom: bool,
 }
@@ -145,6 +146,7 @@ impl FoodItem {
             carbs: self.carbs * factor,
             protein: self.protein * factor,
             fiber: self.fiber * factor,
+            salt: self.salt * factor,
             kcal: self.kcal * factor,
         }
     }
@@ -156,6 +158,7 @@ pub struct Macros {
     pub carbs: f32,
     pub protein: f32,
     pub fiber: f32,
+    pub salt: f32,
     pub kcal: f32,
 }
 
@@ -165,6 +168,7 @@ impl Macros {
         self.carbs += other.carbs;
         self.protein += other.protein;
         self.fiber += other.fiber;
+        self.salt += other.salt;
         self.kcal += other.kcal;
     }
 }
@@ -239,27 +243,22 @@ pub fn parse_compact_foods(input: &str, is_custom: bool) -> Vec<FoodItem> {
             i += 1;
         }
 
-        // 3-7. fat, carbs, protein, fiber, kcal
-        let mut nums = [0.0f32; 5];
-        let mut ok = true;
-        for (idx, slot) in nums.iter_mut().enumerate() {
-            let delim = if idx == 4 { b']' } else { b',' };
-            let Some((num_str, next)) = read_until(input, i, delim) else {
-                ok = false;
-                break;
-            };
-            *slot = num_str.trim().parse::<f32>().unwrap_or(0.0);
-            i = next + 1;
-        }
-        if ok {
+        // 3-7 (tai 8 jos suola mukana): fat, carbs, protein, fiber, kcal[, salt]
+        let Some((row_str, row_end)) = read_until(input, i, b']') else {
+            break;
+        };
+        let parts: Vec<&str> = row_str.split(',').collect();
+        i = row_end + 1;
+        if parts.len() >= 5 {
             foods.push(FoodItem {
                 id,
                 name,
-                fat: nums[0],
-                carbs: nums[1],
-                protein: nums[2],
-                fiber: nums[3],
-                kcal: nums[4],
+                fat: parts[0].trim().parse::<f32>().unwrap_or(0.0),
+                carbs: parts[1].trim().parse::<f32>().unwrap_or(0.0),
+                protein: parts[2].trim().parse::<f32>().unwrap_or(0.0),
+                fiber: parts[3].trim().parse::<f32>().unwrap_or(0.0),
+                kcal: parts[4].trim().parse::<f32>().unwrap_or(0.0),
+                salt: parts.get(5).and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(0.0),
                 is_custom,
             });
         }

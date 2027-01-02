@@ -4,6 +4,7 @@ use crate::components::ui::{
     Badge, Button, ButtonSize, ButtonVariant, Card, CardContent, CardHeader,
 };
 use crate::models::{fmt_kcal, fmt_macro, FoodItem, MealPeriod, SimpleDate};
+use crate::openfoodfacts::{fetch_by_barcode, is_barcode};
 
 const MAX_VISIBLE_ROWS: usize = 50;
 
@@ -15,6 +16,8 @@ fn parse_num(s: &str) -> f32 {
         .max(0.0)
 }
 
+pub type NewFoodInput = (String, f32, f32, f32, f32, f32, f32, MealPeriod);
+
 #[component]
 pub fn FoodTableView(
     foods: Vec<FoodItem>,
@@ -24,7 +27,7 @@ pub fn FoodTableView(
     selected_period: MealPeriod,
     on_change_period: EventHandler<MealPeriod>,
     on_add: EventHandler<(FoodItem, f32, MealPeriod)>,
-    on_create_new: EventHandler<(String, f32, f32, f32, f32, f32, MealPeriod)>,
+    on_create_new: EventHandler<NewFoodInput>,
     on_export_csv: EventHandler<()>,
 ) -> Element {
     let mut query = use_signal(String::new);
@@ -35,7 +38,12 @@ pub fn FoodTableView(
     let mut new_carbs = use_signal(String::new);
     let mut new_protein = use_signal(String::new);
     let mut new_fiber = use_signal(String::new);
+    let mut new_salt = use_signal(String::new);
     let mut new_kcal = use_signal(String::new);
+
+    let mut off_loading = use_signal(|| false);
+    let mut off_error = use_signal(|| None::<String>);
+    let mut off_result = use_signal(|| None::<FoodItem>);
 
     let total_count = foods.len();
     let filter = query().trim().to_lowercase();
@@ -113,16 +121,92 @@ pub fn FoodTableView(
                     input {
                         class: "ui-input",
                         r#type: "search",
-                        placeholder: "Hae {total_count} elintarvikkeesta...",
+                        placeholder: "Hae {total_count} elintarvikkeesta tai viivakoodilla...",
                         value: "{query}",
-                        oninput: move |evt| query.set(evt.value()),
+                        oninput: move |evt| {
+                            query.set(evt.value());
+                            off_error.set(None);
+                            off_result.set(None);
+                        },
+                        onkeydown: move |evt| {
+                            if evt.key() == Key::Enter && is_barcode(&query()) && !off_loading() {
+                                let code = query().trim().to_string();
+                                off_loading.set(true);
+                                off_error.set(None);
+                                off_result.set(None);
+                                spawn(async move {
+                                    match fetch_by_barcode(&code).await {
+                                        Ok(item) => off_result.set(Some(item)),
+                                        Err(err) => off_error.set(Some(err)),
+                                    }
+                                    off_loading.set(false);
+                                });
+                            }
+                        },
+                    }
+                    if is_barcode(&query()) {
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            size: ButtonSize::Sm,
+                            disabled: off_loading(),
+                            onclick: move |_| {
+                                let code = query().trim().to_string();
+                                off_loading.set(true);
+                                off_error.set(None);
+                                off_result.set(None);
+                                spawn(async move {
+                                    match fetch_by_barcode(&code).await {
+                                        Ok(item) => off_result.set(Some(item)),
+                                        Err(err) => off_error.set(Some(err)),
+                                    }
+                                    off_loading.set(false);
+                                });
+                            },
+                            if off_loading() { "Haetaan..." } else { "Hae OpenFoodFacts: {query().trim()}" }
+                        }
                     }
                     div { class: "export-bar",
-                        Button {
-                            variant: if show_new_form() { ButtonVariant::Outline } else { ButtonVariant::Primary },
-                            size: ButtonSize::Sm,
-                            onclick: move |_| show_new_form.set(!show_new_form()),
-                            if show_new_form() { "Sulje lomake" } else { "+ Uusi" }
+                        div { class: "export-actions",
+                            Button {
+                                variant: if show_new_form() { ButtonVariant::Outline } else { ButtonVariant::Primary },
+                                size: ButtonSize::Sm,
+                                onclick: move |_| show_new_form.set(!show_new_form()),
+                                if show_new_form() { "Sulje lomake" } else { "+ Uusi" }
+                            }
+                            label {
+                                class: "ui-btn ui-btn--outline ui-btn--sm",
+                                r#for: "barcode-image-input",
+                                "+ Kuva"
+                            }
+                            input {
+                                id: "barcode-image-input",
+                                r#type: "file",
+                                accept: "image/*",
+                                style: "display:none",
+                                onchange: move |_| {
+                                    off_loading.set(true);
+                                    off_error.set(None);
+                                    off_result.set(None);
+                                    spawn(async move {
+                                        let res = document::eval("return await window.kalorilaskuriScanBarcode('barcode-image-input');").await;
+                                        let code = res
+                                            .ok()
+                                            .and_then(|v| v.as_str().map(|s| s.trim().to_string()))
+                                            .unwrap_or_default();
+                                        if code.is_empty() {
+                                            off_error.set(Some("Viivakoodia ei tunnistettu kuvasta".to_string()));
+                                            off_loading.set(false);
+                                        } else {
+                                            query.set(code.clone());
+                                            match fetch_by_barcode(&code).await {
+                                                Ok(item) => off_result.set(Some(item)),
+                                                Err(err) => off_error.set(Some(err)),
+                                            }
+                                            off_loading.set(false);
+                                        }
+                                    });
+                                },
+                            }
                         }
                         if custom_count > 0 {
                             div { class: "export-actions",
@@ -135,6 +219,40 @@ pub fn FoodTableView(
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            if let Some(err) = off_error() {
+                div { class: "period-empty col-fat", "{err}" }
+            }
+
+            if let Some(item) = off_result() {
+                div { class: "food-edit-form",
+                    p { class: "ui-card-description", "OpenFoodFacts (/ 100 g)" }
+                    div { class: "item-name-row",
+                        span { class: "item-name", "{item.name}" }
+                        Button {
+                            variant: ButtonVariant::Primary,
+                            size: ButtonSize::Sm,
+                            onclick: move |_| {
+                                on_create_new.call((
+                                    item.name.clone(),
+                                    item.fat,
+                                    item.carbs,
+                                    item.protein,
+                                    item.fiber,
+                                    item.salt,
+                                    item.kcal,
+                                    selected_period,
+                                ));
+                                off_result.set(None);
+                            },
+                            "+ Lisää & tallenna"
+                        }
+                    }
+                    p { class: "item-meta",
+                        "R {fmt_macro(item.fat)} · HH {fmt_macro(item.carbs)} · P {fmt_macro(item.protein)} · K {fmt_macro(item.fiber)} · S {fmt_macro(item.salt)} · {fmt_kcal(item.kcal)} kcal"
                     }
                 }
             }
@@ -199,6 +317,18 @@ pub fn FoodTableView(
                             }
                         }
                         label { class: "macro-field",
+                            span { class: "col-fiber", "S (g)" }
+                            input {
+                                class: "ui-input",
+                                r#type: "number",
+                                step: "0.1",
+                                min: "0",
+                                placeholder: "0",
+                                value: "{new_salt}",
+                                oninput: move |evt| new_salt.set(evt.value()),
+                            }
+                        }
+                        label { class: "macro-field",
                             span { class: "col-kcal", "kcal" }
                             input {
                                 class: "ui-input",
@@ -225,6 +355,7 @@ pub fn FoodTableView(
                                         parse_num(&new_carbs()),
                                         parse_num(&new_protein()),
                                         parse_num(&new_fiber()),
+                                        parse_num(&new_salt()),
                                         parse_num(&new_kcal()),
                                         selected_period,
                                     ));
@@ -233,6 +364,7 @@ pub fn FoodTableView(
                                     new_carbs.set(String::new());
                                     new_protein.set(String::new());
                                     new_fiber.set(String::new());
+                                    new_salt.set(String::new());
                                     new_kcal.set(String::new());
                                     show_new_form.set(false);
                                 }
@@ -259,13 +391,14 @@ pub fn FoodTableView(
                                 th { class: "col-carbs", title: "Hiilihydraatit (g)", "HH" }
                                 th { class: "col-protein", title: "Proteiinit (g)", "P" }
                                 th { class: "col-fiber", title: "Kuidut (g)", "K" }
+                                th { class: "col-fiber", title: "Suola (g)", "S" }
                                 th { class: "col-kcal", title: "Kalorit (kcal)", "kcal" }
                             }
                         }
                         tbody {
                             if matches.is_empty() {
                                 tr {
-                                    td { colspan: 6, class: "empty-state", "Ei hakutuloksia." }
+                                    td { colspan: 7, class: "empty-state", "Ei hakutuloksia." }
                                 }
                             }
                             for food in matches {
@@ -295,6 +428,7 @@ pub fn FoodTableView(
                                             td { class: "col-carbs", "{fmt_macro(food.carbs)}" }
                                             td { class: "col-protein", "{fmt_macro(food.protein)}" }
                                             td { class: "col-fiber", "{fmt_macro(food.fiber)}" }
+                                            td { class: "col-fiber", "{fmt_macro(food.salt)}" }
                                             td { class: "col-kcal", "{fmt_kcal(food.kcal)}" }
                                         }
                                     }

@@ -30,6 +30,7 @@ pub fn DiaryView(
     let mut edit_carbs = use_signal(String::new);
     let mut edit_protein = use_signal(String::new);
     let mut edit_fiber = use_signal(String::new);
+    let mut edit_salt = use_signal(String::new);
     let mut edit_kcal = use_signal(String::new);
 
     let day_entries: Vec<DiaryEntry> = entries
@@ -108,6 +109,10 @@ pub fn DiaryView(
                     div { class: "summary-cell",
                         span { class: "summary-label col-fiber", "K (g)" }
                         span { class: "summary-value col-fiber", "{fmt_macro(totals.fiber)}" }
+                    }
+                    div { class: "summary-cell",
+                        span { class: "summary-label col-fiber", "S (g)" }
+                        span { class: "summary-value col-fiber", "{fmt_macro(totals.salt)}" }
                     }
                     div { class: "summary-cell",
                         span { class: "summary-label col-kcal", "kcal" }
@@ -196,6 +201,7 @@ pub fn DiaryView(
                                                                                         edit_carbs.set(format!("{:.1}", food_for_edit.carbs));
                                                                                         edit_protein.set(format!("{:.1}", food_for_edit.protein));
                                                                                         edit_fiber.set(format!("{:.1}", food_for_edit.fiber));
+                                                                                        edit_salt.set(format!("{:.1}", food_for_edit.salt));
                                                                                         edit_kcal.set(format!("{:.0}", food_for_edit.kcal));
                                                                                         editing_entry_id.set(Some(entry_id));
                                                                                     }
@@ -213,26 +219,6 @@ pub fn DiaryView(
                                                                                     path { d: "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" }
                                                                                 }
                                                                             }
-                                                                            Button {
-                                                                                variant: ButtonVariant::Destructive,
-                                                                                size: ButtonSize::Icon,
-                                                                                onclick: move |_| on_remove.call(entry_id),
-                                                                                svg {
-                                                                                    width: "15",
-                                                                                    height: "15",
-                                                                                    view_box: "0 0 24 24",
-                                                                                    fill: "none",
-                                                                                    stroke: "currentColor",
-                                                                                    stroke_width: "2",
-                                                                                    stroke_linecap: "round",
-                                                                                    stroke_linejoin: "round",
-                                                                                    path { d: "M3 6h18" }
-                                                                                    path { d: "M8 6V4h8v2" }
-                                                                                    path { d: "M19 6l-1 14H6L5 6" }
-                                                                                    path { d: "M10 11v6" }
-                                                                                    path { d: "M14 11v6" }
-                                                                                }
-                                                                            }
                                                                         }
                                                                     }
                                                                 }
@@ -241,6 +227,7 @@ pub fn DiaryView(
                                                                     div { class: "diary-macro-value col-carbs", "{fmt_macro(m.carbs)}" }
                                                                     div { class: "diary-macro-value col-protein", "{fmt_macro(m.protein)}" }
                                                                     div { class: "diary-macro-value col-fiber", "{fmt_macro(m.fiber)}" }
+                                                                    div { class: "diary-macro-value col-fiber", "{fmt_macro(m.salt)}" }
                                                                     div { class: "diary-macro-value col-kcal", "{fmt_kcal(m.kcal)}" }
                                                                 }
                                                             }
@@ -248,7 +235,7 @@ pub fn DiaryView(
 
                                                         if is_editing {
                                                             tr { key: "edit-{entry_id}",
-                                                                td { colspan: 6, class: "edit-row-cell",
+                                                                td { colspan: 7, class: "edit-row-cell",
                                                                     div { class: "food-edit-form",
                                                                         p { class: "ui-card-description", "Muokkaa / 100 g (tallentuu omiin)" }
                                                                         input {
@@ -303,6 +290,17 @@ pub fn DiaryView(
                                                                                 }
                                                                             }
                                                                             label { class: "macro-field",
+                                                                                span { class: "col-fiber", "S (g)" }
+                                                                                input {
+                                                                                    class: "ui-input",
+                                                                                    r#type: "number",
+                                                                                    step: "0.1",
+                                                                                    min: "0",
+                                                                                    value: "{edit_salt}",
+                                                                                    oninput: move |evt| edit_salt.set(evt.value()),
+                                                                                }
+                                                                            }
+                                                                            label { class: "macro-field",
                                                                                 span { class: "col-kcal", "kcal" }
                                                                                 input {
                                                                                     class: "ui-input",
@@ -329,6 +327,7 @@ pub fn DiaryView(
                                                                                             carbs: parse_num(&edit_carbs()),
                                                                                             protein: parse_num(&edit_protein()),
                                                                                             fiber: parse_num(&edit_fiber()),
+                                                                                            salt: parse_num(&edit_salt()),
                                                                                             kcal: parse_num(&edit_kcal()),
                                                                                             is_custom: true,
                                                                                         };
@@ -343,6 +342,15 @@ pub fn DiaryView(
                                                                                 size: ButtonSize::Sm,
                                                                                 onclick: move |_| editing_entry_id.set(None),
                                                                                 "Peruuta"
+                                                                            }
+                                                                            Button {
+                                                                                variant: ButtonVariant::Destructive,
+                                                                                size: ButtonSize::Sm,
+                                                                                onclick: move |_| {
+                                                                                    editing_entry_id.set(None);
+                                                                                    on_remove.call(entry_id);
+                                                                                },
+                                                                                "Poista"
                                                                             }
                                                                         }
                                                                     }

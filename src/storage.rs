@@ -128,6 +128,7 @@ fn parse_custom_foods(input: &str) -> Result<Vec<FoodItem>, String> {
                     carbs,
                     protein,
                     fiber,
+                    salt: 0.0,
                     kcal,
                     is_custom: true,
                 })
