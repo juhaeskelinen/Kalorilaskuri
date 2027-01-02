@@ -258,7 +258,10 @@ pub fn parse_compact_foods(input: &str, is_custom: bool) -> Vec<FoodItem> {
                 protein: parts[2].trim().parse::<f32>().unwrap_or(0.0),
                 fiber: parts[3].trim().parse::<f32>().unwrap_or(0.0),
                 kcal: parts[4].trim().parse::<f32>().unwrap_or(0.0),
-                salt: parts.get(5).and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(0.0),
+                salt: parts
+                    .get(5)
+                    .and_then(|s| s.trim().parse::<f32>().ok())
+                    .unwrap_or(0.0),
                 is_custom,
             });
         }

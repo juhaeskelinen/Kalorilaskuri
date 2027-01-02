@@ -118,7 +118,7 @@ pub fn DiaryView(
             }
         }
 
-        // Päivän jaksot: Aamu, Aamupäivä, Päivä, Iltapäivä, Ilta
+        // Päivän jaksot: Aamu, Ap, Päivä, Ip, Ilta
         for period in MealPeriod::ALL {
             {
                 let period_entries: Vec<DiaryEntry> = day_entries

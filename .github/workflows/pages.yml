@@ -28,7 +28,15 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
+      - name: Cache Dioxus CLI
+        id: dioxus-cli-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/dx
+          key: dioxus-cli-${{ runner.os }}-${{ runner.arch }}-0.7.12
+
       - name: Install Dioxus CLI
+        if: steps.dioxus-cli-cache.outputs.cache-hit != 'true'
         run: cargo install dioxus-cli --locked --version 0.7.12 || cargo install dioxus-cli --version 0.7.12
 
       - name: Build web app for GitHub Pages

@@ -422,6 +422,7 @@ mod tests {
             protein: 3.0,
             fiber: 4.0,
             kcal: 50.0,
+            salt: 0.0,
             is_custom: true,
         }
     }

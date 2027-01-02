@@ -95,7 +95,7 @@ pub fn FoodTableView(
         Card {
             CardHeader {
                 div {
-                    h2 { class: "ui-card-title", "Lisää" }
+                    h2 { class: "ui-card-title", "Fineli + OpenFoodFacts" }
                     p { class: "ui-card-description",
                         "Arvot / 100 g · Lisätään: {selected_date.to_fi()}"
                     }
@@ -146,7 +146,7 @@ pub fn FoodTableView(
                             }
                         },
                     }
-                    if is_barcode(&query()) {
+                    if is_barcode(&query()) && off_result().is_none() {
                         Button {
                             variant: ButtonVariant::Primary,
                             size: ButtonSize::Sm,
@@ -299,7 +299,7 @@ pub fn FoodTableView(
                         }
                     }
                     p { class: "item-meta",
-                        "R {fmt_macro(item.fat)} · HH {fmt_macro(item.carbs)} · P {fmt_macro(item.protein)} · K {fmt_macro(item.fiber)} · S {fmt_macro(item.salt)} · {fmt_kcal(item.kcal)} kcal"
+                        "R {fmt_macro(item.fat)} · H {fmt_macro(item.carbs)} · P {fmt_macro(item.protein)} · K {fmt_macro(item.fiber)} · S {fmt_macro(item.salt)} · {fmt_kcal(item.kcal)} kcal"
                     }
                 }
             }
@@ -328,7 +328,7 @@ pub fn FoodTableView(
                             }
                         }
                         label { class: "macro-field",
-                            span { class: "col-carbs", "HH (g)" }
+                            span { class: "col-carbs", "H (g)" }
                             input {
                                 class: "ui-input",
                                 r#type: "number",
@@ -509,7 +509,7 @@ pub fn FoodTableView(
                 }
                 div { class: "legend-row",
                     span { class: "col-fat", "R = Rasva" }
-                    span { class: "col-carbs", "HH = Hiilihydr." }
+                    span { class: "col-carbs", "H = Hiilihydr." }
                     span { class: "col-protein", "P = Proteiini" }
                     span { class: "col-fiber", "K = Kuitu" }
                     span { class: "col-kcal", "kcal, S = Energia, suola (/ 100 g / ml)" }

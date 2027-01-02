@@ -693,6 +693,7 @@ mod tests {
             protein: 0.0,
             fiber: 0.0,
             kcal: 0.0,
+            salt: 0.0,
             is_custom: true,
         };
         let entry = DiaryEntry {
