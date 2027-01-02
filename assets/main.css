@@ -57,7 +57,7 @@ body {
 
 .app-header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: flex-start;
   gap: 0.5rem;
   padding-bottom: 0.25rem;
