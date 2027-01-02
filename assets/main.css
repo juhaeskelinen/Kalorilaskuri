@@ -223,12 +223,26 @@ body {
 
 /* Tabs */
 .ui-tabs-list {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 20;
   display: grid;
   grid-template-columns: 1fr 1fr auto;
   background-color: var(--muted);
   border-radius: var(--radius);
   padding: 0.25rem;
   gap: 0.25rem;
+  transition: transform 160ms ease;
+}
+
+body.tabs-hidden .ui-tabs-list {
+  transform: translateY(calc(-100% - 0.5rem));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-tabs-list {
+    transition: none;
+  }
 }
 
 .ui-tab-trigger {

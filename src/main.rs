@@ -159,7 +159,6 @@ fn App() -> Element {
             Ok(()) => {
                 *diary.write() = entries;
                 next_entry_id.set(following_diary_id(id));
-                active_tab.set(ActiveTab::Diary);
             }
             Err(error) => data_status.set(format!(
                 "Päiväkirjamerkintää ei lisätty, koska tallennus epäonnistui: {error}"
@@ -222,7 +221,6 @@ fn App() -> Element {
             Ok(()) => {
                 *diary.write() = entries;
                 next_entry_id.set(following_diary_id(eid));
-                active_tab.set(ActiveTab::Diary);
             }
             Err(error) => data_status.set(format!(
                 "Ruoka-aine tallentui, mutta päiväkirjamerkintää ei lisätty: {error}"
@@ -517,6 +515,7 @@ fn App() -> Element {
         document::Link { rel: "apple-touch-icon", href: "icon-192.png" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
         document::Script { src: "barcode.js" }
+        document::Script { src: "tabs-scroll.js" }
         document::Script {
             r#"if ('serviceWorker' in navigator) {{
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {{}}));

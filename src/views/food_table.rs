@@ -146,24 +146,27 @@ pub fn FoodTableView(
                         },
                     }
                     if is_barcode(&query()) && off_result().is_none() {
-                        Button {
-                            variant: ButtonVariant::Primary,
-                            size: ButtonSize::Sm,
-                            disabled: off_loading(),
-                            onclick: move |_| {
-                                let code = query().trim().to_string();
-                                off_loading.set(true);
-                                off_error.set(None);
-                                off_result.set(None);
-                                spawn(async move {
-                                    match fetch_by_barcode(&code).await {
-                                        Ok(item) => off_result.set(Some(item)),
-                                        Err(err) => off_error.set(Some(err)),
-                                    }
-                                    off_loading.set(false);
-                                });
-                            },
-                            if off_loading() { "Haetaan..." } else { "Hae OpenFoodFacts: {query().trim()}" }
+                        if off_loading() {
+                            p { class: "item-meta", role: "status", "Haetaan OpenFoodFactsista..." }
+                        } else if !scanning() {
+                            Button {
+                                variant: ButtonVariant::Primary,
+                                size: ButtonSize::Sm,
+                                onclick: move |_| {
+                                    let code = query().trim().to_string();
+                                    off_loading.set(true);
+                                    off_error.set(None);
+                                    off_result.set(None);
+                                    spawn(async move {
+                                        match fetch_by_barcode(&code).await {
+                                            Ok(item) => off_result.set(Some(item)),
+                                            Err(err) => off_error.set(Some(err)),
+                                        }
+                                        off_loading.set(false);
+                                    });
+                                },
+                                "Hae OpenFoodFacts: {query().trim()}"
+                            }
                         }
                     }
                     div { class: "export-bar",
@@ -193,17 +196,20 @@ pub fn FoodTableView(
                                                 .ok()
                                                 .and_then(|v| v.as_str().map(|s| s.trim().to_string()))
                                                 .unwrap_or_default();
-                                            scanning.set(false);
                                             if let Some(msg) = raw.strip_prefix("ERROR:") {
+                                                scanning.set(false);
                                                 off_error.set(Some(msg.to_string()));
                                             } else if !raw.is_empty() {
                                                 query.set(raw.clone());
                                                 off_loading.set(true);
+                                                scanning.set(false);
                                                 match fetch_by_barcode(&raw).await {
                                                     Ok(item) => off_result.set(Some(item)),
                                                     Err(err) => off_error.set(Some(err)),
                                                 }
                                                 off_loading.set(false);
+                                            } else {
+                                                scanning.set(false);
                                             }
                                         });
                                     }
