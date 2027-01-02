@@ -352,30 +352,6 @@ fn local_storage() -> Result<web_sys::Storage, String> {
         .ok_or_else(|| "Selaimen paikallistallennus ei ole käytettävissä".to_string())
 }
 
-pub fn foods_to_csv(foods: &[FoodItem]) -> String {
-    // UTF-8 BOM + puolipiste erottimena, jotta Excel ja Fineli-tyyli aukeavat suoraan.
-    let mut out = String::from("\u{FEFF}ID;Nimi;Rasva;Hiilihydraatit;Proteiini;Kuitu;Kcal\n");
-    for f in foods {
-        let name = csv_safe_text(&f.name);
-        out.push_str(&format!(
-            "{};{};{:.1};{:.1};{:.1};{:.1};{:.0}\n",
-            f.id, name, f.fat, f.carbs, f.protein, f.fiber, f.kcal
-        ));
-    }
-    out
-}
-
-fn csv_safe_text(value: &str) -> String {
-    let first_meaningful = value
-        .trim_start_matches(|character: char| character.is_whitespace() || character == '\u{FEFF}');
-    let safe_value = if matches!(first_meaningful.chars().next(), Some('=' | '+' | '-' | '@')) {
-        format!("'{value}")
-    } else {
-        value.to_string()
-    };
-    format!("\"{}\"", safe_value.replace('"', "\"\""))
-}
-
 pub fn download_file(filename: &str, content: &str, mime: &str) -> Result<(), String> {
     let window = web_sys::window().ok_or("Selaimen ikkunaa ei löytynyt")?;
     let document = window
@@ -479,16 +455,6 @@ mod tests {
 
         let current = serde_json::to_string(std::slice::from_ref(&food)).unwrap();
         assert_eq!(parse_custom_foods(&current).unwrap(), vec![food]);
-    }
-
-    #[test]
-    fn csv_escapes_names_and_neutralizes_formula_prefixes() {
-        let mut food = sample_food();
-        food.name = "  =1+1;\"nimi\"".to_string();
-
-        let csv = foods_to_csv(&[food]);
-
-        assert!(csv.contains("\"'  =1+1;\"\"nimi\"\"\""));
     }
 
     #[test]

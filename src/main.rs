@@ -9,9 +9,8 @@ mod views;
 use components::ui::{Badge, Button, ButtonSize, ButtonVariant};
 use models::{load_fineli_foods, mock_initial_diary, DiaryEntry, FoodItem, MealPeriod, SimpleDate};
 use storage::{
-    diary_to_backup_json, download_file, foods_to_backup_json, foods_to_csv, load_custom_foods,
-    load_diary, merge_diary_entries, parse_diary_backup, parse_foods_backup, save_custom_foods,
-    save_diary,
+    diary_to_backup_json, download_file, foods_to_backup_json, load_custom_foods, load_diary,
+    merge_diary_entries, parse_diary_backup, parse_foods_backup, save_custom_foods, save_diary,
 };
 use views::diary::DiaryView;
 use views::food_table::FoodTableView;
@@ -293,17 +292,6 @@ fn App() -> Element {
         match save_diary(&entries) {
             Ok(()) => *diary.write() = entries,
             Err(error) => data_status.set(format!("Riviä ei poistettu: {error}")),
-        }
-    };
-
-    let export_csv = move |_| {
-        if !require_loaded_store(custom_store_loaded(), "Ruoka-aineet", data_status) {
-            return;
-        }
-        let csv = foods_to_csv(&custom_foods());
-        match download_file("omat_ruoka-aineet.csv", &csv, "text/csv;charset=utf-8") {
-            Ok(()) => data_status.set("CSV-tiedosto ladattu.".to_string()),
-            Err(error) => data_status.set(format!("CSV-vienti epäonnistui: {error}")),
         }
     };
 
@@ -623,7 +611,6 @@ fn App() -> Element {
                         on_change_period: move |p| selected_period.set(p),
                         on_add: add_to_diary,
                         on_create_new: create_new_food,
-                        on_export_csv: export_csv,
                     }
                 },
                 ActiveTab::Backup => rsx! {

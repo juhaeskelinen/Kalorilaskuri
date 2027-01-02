@@ -28,7 +28,6 @@ pub fn FoodTableView(
     on_change_period: EventHandler<MealPeriod>,
     on_add: EventHandler<(FoodItem, f32, MealPeriod)>,
     on_create_new: EventHandler<NewFoodInput>,
-    on_export_csv: EventHandler<()>,
 ) -> Element {
     let mut query = use_signal(String::new);
     let mut show_new_form = use_signal(|| false);
@@ -251,12 +250,6 @@ pub fn FoodTableView(
                         if custom_count > 0 {
                             div { class: "export-actions",
                                 Badge { "Omat: {custom_count}" }
-                                Button {
-                                    variant: ButtonVariant::Outline,
-                                    size: ButtonSize::Sm,
-                                    onclick: move |_| on_export_csv.call(()),
-                                    "CSV"
-                                }
                             }
                         }
                     }
