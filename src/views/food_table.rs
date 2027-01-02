@@ -211,6 +211,42 @@ pub fn FoodTableView(
                                 },
                                 if scanning() { "Sulje kamera" } else { "Skannaa" }
                             }
+                            label {
+                                class: "ui-btn ui-btn--outline ui-btn--sm",
+                                r#for: "barcode-image-input",
+                                "+ Kuva"
+                            }
+                            input {
+                                id: "barcode-image-input",
+                                r#type: "file",
+                                accept: "image/*",
+                                style: "display:none",
+                                onchange: move |_| {
+                                    off_loading.set(true);
+                                    off_error.set(None);
+                                    off_result.set(None);
+                                    spawn(async move {
+                                        let res = document::eval("return await window.kalorilaskuriScanBarcode('barcode-image-input');").await;
+                                        let raw = res
+                                            .ok()
+                                            .and_then(|v| v.as_str().map(|s| s.trim().to_string()))
+                                            .unwrap_or_default();
+                                        if let Some(msg) = raw.strip_prefix("ERROR:") {
+                                            off_error.set(Some(msg.to_string()));
+                                            off_loading.set(false);
+                                        } else if raw.is_empty() {
+                                            off_loading.set(false);
+                                        } else {
+                                            query.set(raw.clone());
+                                            match fetch_by_barcode(&raw).await {
+                                                Ok(item) => off_result.set(Some(item)),
+                                                Err(err) => off_error.set(Some(err)),
+                                            }
+                                            off_loading.set(false);
+                                        }
+                                    });
+                                },
+                            }
                         }
                         if custom_count > 0 {
                             div { class: "export-actions",

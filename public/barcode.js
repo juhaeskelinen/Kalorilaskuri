@@ -101,3 +101,118 @@ window.kalorilaskuriStartLiveScan = async function (containerId) {
     }
   });
 };
+
+async function loadImageToCanvas(file, maxSide = 1280) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width * scale));
+  const h = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  if (bitmap.close) bitmap.close();
+  return canvas;
+}
+
+function rotateCanvas90(src) {
+  const dst = document.createElement("canvas");
+  dst.width = src.height;
+  dst.height = src.width;
+  const ctx = dst.getContext("2d");
+  ctx.translate(dst.width / 2, dst.height / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(src, -src.width / 2, -src.height / 2);
+  return dst;
+}
+
+function canvasToFile(canvas, name) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return reject(new Error("Kuvan muunnos epäonnistui"));
+        resolve(new File([blob], name, { type: "image/jpeg" }));
+      },
+      "image/jpeg",
+      0.92
+    );
+  });
+}
+
+async function tryDecodeCanvas(canvas, formats) {
+  if ("BarcodeDetector" in window) {
+    try {
+      const detector = new window.BarcodeDetector({
+        formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"],
+      });
+      const barcodes = await detector.detect(canvas);
+      if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+        return barcodes[0].rawValue;
+      }
+    } catch (_) {
+      // Jatketaan html5-qrcodeen
+    }
+  }
+
+  if (window.Html5Qrcode) {
+    const tmpId = "qr-tmp-reader";
+    let tmp = document.getElementById(tmpId);
+    if (!tmp) {
+      tmp = document.createElement("div");
+      tmp.id = tmpId;
+      tmp.style.display = "none";
+      document.body.appendChild(tmp);
+    }
+    const resizedFile = await canvasToFile(canvas, "barcode.jpg");
+    const scanner = formats
+      ? new window.Html5Qrcode(tmpId, { formatsToSupport: formats })
+      : new window.Html5Qrcode(tmpId);
+    try {
+      const result = await scanner.scanFile(resizedFile, false);
+      try {
+        scanner.clear();
+      } catch (_) {}
+      if (result) return result;
+    } catch (_) {
+      try {
+        scanner.clear();
+      } catch (_) {}
+    }
+  }
+
+  return "";
+}
+
+window.kalorilaskuriScanBarcode = async function (inputId) {
+  const input = document.getElementById(inputId);
+  if (!input || !input.files || input.files.length === 0) {
+    return "";
+  }
+  const file = input.files[0];
+  try {
+    await ensureHtml5Qrcode();
+    const formats = window.Html5QrcodeSupportedFormats
+      ? [
+          window.Html5QrcodeSupportedFormats.EAN_13,
+          window.Html5QrcodeSupportedFormats.EAN_8,
+          window.Html5QrcodeSupportedFormats.UPC_A,
+          window.Html5QrcodeSupportedFormats.UPC_E,
+          window.Html5QrcodeSupportedFormats.CODE_128,
+        ]
+      : undefined;
+
+    const canvas = await loadImageToCanvas(file, 1280);
+    let code = await tryDecodeCanvas(canvas, formats);
+    if (!code) {
+      const rotated = rotateCanvas90(canvas);
+      code = await tryDecodeCanvas(rotated, formats);
+    }
+    // Tyhjennä input, jotta saman kuvan voi valita uudelleen.
+    input.value = "";
+    return code || "ERROR:Viivakoodia ei löytynyt kuvasta (kokeile lähempää tai Skannaa-nappia)";
+  } catch (err) {
+    input.value = "";
+    return "ERROR:Kuvan luku epäonnistui (" + (err && err.message ? err.message : "tuntematon virhe") + ")";
+  }
+};
