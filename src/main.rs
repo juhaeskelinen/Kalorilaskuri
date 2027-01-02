@@ -511,7 +511,7 @@ fn App() -> Element {
         document::Meta { name: "apple-mobile-web-app-status-bar-style", content: "default" }
         document::Meta { name: "apple-mobile-web-app-title", content: "Kalorit" }
         document::Link { rel: "manifest", href: "manifest.json" }
-        document::Link { rel: "icon", r#type: "image/svg+xml", href: "icon.svg" }
+        document::Link { rel: "icon", r#type: "image/png", href: "icon-192.png" }
         document::Link { rel: "apple-touch-icon", href: "icon-192.png" }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
         document::Script { src: "barcode.js" }
