@@ -1,54 +1,103 @@
-// Viivakoodin luku kuvatiedostosta: ensin selaimen oma BarcodeDetector, tarvittaessa html5-qrcode.
-window.kalorilaskuriScanBarcode = async function (inputId) {
-  const input = document.getElementById(inputId);
-  if (!input || !input.files || input.files.length === 0) {
-    return "";
-  }
-  const file = input.files[0];
+// Reaaliaikainen viivakoodin luku kameran videokuvasta (html5-qrcode, toimii Android & iOS Safarissa).
+let activeScanner = null;
+let activeResolve = null;
 
-  if ("BarcodeDetector" in window) {
+async function ensureHtml5Qrcode() {
+  if (window.Html5Qrcode) return true;
+  await new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  }).catch(() => {});
+  return Boolean(window.Html5Qrcode);
+}
+
+window.kalorilaskuriStopLiveScan = async function () {
+  const scanner = activeScanner;
+  activeScanner = null;
+  if (scanner) {
     try {
-      const detector = new window.BarcodeDetector({
-        formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"],
-      });
-      const bitmap = await createImageBitmap(file);
-      const barcodes = await detector.detect(bitmap);
-      if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-        return barcodes[0].rawValue;
+      if (scanner.isScanning) {
+        await scanner.stop();
       }
-    } catch (_) {
-      // Jatketaan fallbackiin
-    }
-  }
-
-  if (!window.Html5Qrcode) {
-    await new Promise((resolve, reject) => {
-      const s = document.createElement("script");
-      s.src = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
-      s.onload = resolve;
-      s.onerror = reject;
-      document.head.appendChild(s);
-    }).catch(() => {});
-  }
-
-  if (window.Html5Qrcode) {
-    const tmpId = "qr-tmp-reader";
-    let tmp = document.getElementById(tmpId);
-    if (!tmp) {
-      tmp = document.createElement("div");
-      tmp.id = tmpId;
-      tmp.style.display = "none";
-      document.body.appendChild(tmp);
-    }
-    try {
-      const scanner = new window.Html5Qrcode(tmpId);
-      const result = await scanner.scanFile(file, false);
       scanner.clear();
-      return result || "";
     } catch (_) {
-      return "";
+      // Ignoroidaan sulkemisen aikaiset virheet
     }
   }
+  if (activeResolve) {
+    const resolve = activeResolve;
+    activeResolve = null;
+    resolve("");
+  }
+};
 
-  return "";
+window.kalorilaskuriStartLiveScan = async function (containerId) {
+  await window.kalorilaskuriStopLiveScan();
+
+  const ok = await ensureHtml5Qrcode();
+  if (!ok) {
+    return "ERROR:Viivakoodikirjaston lataus epäonnistui";
+  }
+
+  // Odota että container on DOM:ssa
+  let container = document.getElementById(containerId);
+  for (let i = 0; i < 10 && !container; i++) {
+    await new Promise((r) => setTimeout(r, 30));
+    container = document.getElementById(containerId);
+  }
+  if (!container) {
+    return "ERROR:Kameranäkymä ei auennut";
+  }
+
+  const formats = window.Html5QrcodeSupportedFormats
+    ? [
+        window.Html5QrcodeSupportedFormats.EAN_13,
+        window.Html5QrcodeSupportedFormats.EAN_8,
+        window.Html5QrcodeSupportedFormats.UPC_A,
+        window.Html5QrcodeSupportedFormats.UPC_E,
+        window.Html5QrcodeSupportedFormats.CODE_128,
+      ]
+    : undefined;
+
+  const scanner = formats
+    ? new window.Html5Qrcode(containerId, { formatsToSupport: formats })
+    : new window.Html5Qrcode(containerId);
+  activeScanner = scanner;
+
+  return await new Promise(async (resolve) => {
+    activeResolve = resolve;
+    try {
+      await scanner.start(
+        { facingMode: "environment" },
+        {
+          fps: 10,
+          qrbox: { width: 260, height: 140 },
+          aspectRatio: 1.33,
+        },
+        async (decodedText) => {
+          if (activeResolve === resolve) {
+            activeResolve = null;
+            activeScanner = null;
+            try {
+              await scanner.stop();
+              scanner.clear();
+            } catch (_) {}
+            resolve(decodedText || "");
+          }
+        },
+        () => {
+          // Kehyksessä ei vielä viivakoodia
+        }
+      );
+    } catch (err) {
+      if (activeResolve === resolve) {
+        activeResolve = null;
+        activeScanner = null;
+        resolve("ERROR:Kameraa ei saatu avattua (tarkista lupa ja HTTPS)");
+      }
+    }
+  });
 };

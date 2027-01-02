@@ -44,6 +44,8 @@ pub fn FoodTableView(
     let mut off_loading = use_signal(|| false);
     let mut off_error = use_signal(|| None::<String>);
     let mut off_result = use_signal(|| None::<FoodItem>);
+    let mut scanning = use_signal(|| false);
+    let mut grams_by_id = use_signal(std::collections::HashMap::<u32, f32>::new);
 
     let total_count = foods.len();
     let filter = query().trim().to_lowercase();
@@ -121,7 +123,7 @@ pub fn FoodTableView(
                     input {
                         class: "ui-input",
                         r#type: "search",
-                        placeholder: "Hae {total_count} elintarvikkeesta tai viivakoodilla...",
+                        placeholder: "Hae nimellä tai viivakoodilla",
                         value: "{query}",
                         oninput: move |evt| {
                             query.set(evt.value());
@@ -173,39 +175,41 @@ pub fn FoodTableView(
                                 onclick: move |_| show_new_form.set(!show_new_form()),
                                 if show_new_form() { "Sulje lomake" } else { "+ Uusi" }
                             }
-                            label {
-                                class: "ui-btn ui-btn--outline ui-btn--sm",
-                                r#for: "barcode-image-input",
-                                "+ Kuva"
-                            }
-                            input {
-                                id: "barcode-image-input",
-                                r#type: "file",
-                                accept: "image/*",
-                                style: "display:none",
-                                onchange: move |_| {
-                                    off_loading.set(true);
-                                    off_error.set(None);
-                                    off_result.set(None);
-                                    spawn(async move {
-                                        let res = document::eval("return await window.kalorilaskuriScanBarcode('barcode-image-input');").await;
-                                        let code = res
-                                            .ok()
-                                            .and_then(|v| v.as_str().map(|s| s.trim().to_string()))
-                                            .unwrap_or_default();
-                                        if code.is_empty() {
-                                            off_error.set(Some("Viivakoodia ei tunnistettu kuvasta".to_string()));
-                                            off_loading.set(false);
-                                        } else {
-                                            query.set(code.clone());
-                                            match fetch_by_barcode(&code).await {
-                                                Ok(item) => off_result.set(Some(item)),
-                                                Err(err) => off_error.set(Some(err)),
+                            Button {
+                                variant: ButtonVariant::Outline,
+                                size: ButtonSize::Sm,
+                                onclick: move |_| {
+                                    if scanning() {
+                                        scanning.set(false);
+                                        spawn(async move {
+                                            let _ = document::eval("await window.kalorilaskuriStopLiveScan();").await;
+                                        });
+                                    } else {
+                                        scanning.set(true);
+                                        off_error.set(None);
+                                        off_result.set(None);
+                                        spawn(async move {
+                                            let res = document::eval("return await window.kalorilaskuriStartLiveScan('live-barcode-reader');").await;
+                                            let raw = res
+                                                .ok()
+                                                .and_then(|v| v.as_str().map(|s| s.trim().to_string()))
+                                                .unwrap_or_default();
+                                            scanning.set(false);
+                                            if let Some(msg) = raw.strip_prefix("ERROR:") {
+                                                off_error.set(Some(msg.to_string()));
+                                            } else if !raw.is_empty() {
+                                                query.set(raw.clone());
+                                                off_loading.set(true);
+                                                match fetch_by_barcode(&raw).await {
+                                                    Ok(item) => off_result.set(Some(item)),
+                                                    Err(err) => off_error.set(Some(err)),
+                                                }
+                                                off_loading.set(false);
                                             }
-                                            off_loading.set(false);
-                                        }
-                                    });
+                                        });
+                                    }
                                 },
+                                if scanning() { "Sulje kamera" } else { "Skannaa" }
                             }
                         }
                         if custom_count > 0 {
@@ -220,6 +224,13 @@ pub fn FoodTableView(
                             }
                         }
                     }
+                }
+            }
+
+            if scanning() {
+                div { class: "scanner-box",
+                    div { id: "live-barcode-reader" }
+                    p { class: "item-meta", "Osoita kamera viivakoodiin — tunnistuu automaattisesti." }
                 }
             }
 
@@ -383,53 +394,71 @@ pub fn FoodTableView(
 
             CardContent { flush: true,
                 div { class: "ui-table-wrap",
-                    table { class: "ui-table",
-                        thead {
-                            tr {
-                                th { "Nimi" }
-                                th { class: "col-fat", title: "Rasva (g)", "R" }
-                                th { class: "col-carbs", title: "Hiilihydraatit (g)", "HH" }
-                                th { class: "col-protein", title: "Proteiinit (g)", "P" }
-                                th { class: "col-fiber", title: "Kuidut (g)", "K" }
-                                th { class: "col-fiber", title: "Suola (g)", "S" }
-                                th { class: "col-kcal", title: "Kalorit (kcal)", "kcal" }
-                            }
-                        }
+                    table { class: "ui-table diary-table",
                         tbody {
                             if matches.is_empty() {
                                 tr {
-                                    td { colspan: 7, class: "empty-state", "Ei hakutuloksia." }
+                                    td { class: "empty-state", "Ei hakutuloksia." }
                                 }
                             }
                             for food in matches {
                                 {
                                     let food_for_btn = food.clone();
+                                    let food_id = food.id;
+                                    let grams = grams_by_id()
+                                        .get(&food_id)
+                                        .copied()
+                                        .unwrap_or(100.0);
+                                    let grams_str = format!("{grams:.0}");
                                     rsx! {
-                                        tr { key: "{food.id}",
-                                            td {
-                                                div { class: "item-name-row",
-                                                    div { class: "item-name-cell",
-                                                        span { class: "item-name", "{food.name}" }
-                                                        if recent_food_ids.contains(&food.id) {
-                                                            span { class: "item-meta", "Käytetty" }
-                                                        } else if food.is_custom {
-                                                            span { class: "item-meta", "Oma" }
+                                        tr { key: "{food_id}",
+                                            td { class: "diary-entry-cell",
+                                                div { class: "item-name-cell",
+                                                    div { class: "item-name-row",
+                                                        div { class: "item-name-cell",
+                                                            span { class: "item-name", "{food.name}" }
+                                                            if food.is_custom {
+                                                                span { class: "item-meta", "Oma" }
+                                                            }
+                                                        }
+                                                        div { class: "diary-row-actions",
+                                                            input {
+                                                                class: "ui-input ui-input--compact",
+                                                                r#type: "number",
+                                                                min: "0",
+                                                                step: "5",
+                                                                aria_label: "Määrä grammoina",
+                                                                value: "{grams_str}",
+                                                                oninput: move |evt| {
+                                                                    if let Ok(val) = evt.value().replace(',', ".").parse::<f32>() {
+                                                                        grams_by_id.write().insert(food_id, val.max(0.0));
+                                                                    }
+                                                                },
+                                                            }
+                                                            span { class: "item-meta", "g" }
+                                                            Button {
+                                                                variant: ButtonVariant::Outline,
+                                                                size: ButtonSize::Icon,
+                                                                onclick: move |_| {
+                                                                    let amount = grams_by_id()
+                                                                        .get(&food_id)
+                                                                        .copied()
+                                                                        .unwrap_or(100.0);
+                                                                    on_add.call((food_for_btn.clone(), amount, selected_period));
+                                                                },
+                                                                "+"
+                                                            }
                                                         }
                                                     }
-                                                    Button {
-                                                        variant: ButtonVariant::Outline,
-                                                        size: ButtonSize::Icon,
-                                                        onclick: move |_| on_add.call((food_for_btn.clone(), 100.0, selected_period)),
-                                                        "+"
+                                                    div { class: "diary-macro-values",
+                                                        div { class: "diary-macro-value col-fat", "{fmt_macro(food.fat)}" }
+                                                        div { class: "diary-macro-value col-carbs", "{fmt_macro(food.carbs)}" }
+                                                        div { class: "diary-macro-value col-protein", "{fmt_macro(food.protein)}" }
+                                                        div { class: "diary-macro-value col-fiber", "{fmt_macro(food.fiber)}" }
+                                                        div { class: "diary-macro-value col-kcal", "{fmt_kcal(food.kcal)}, {fmt_macro(food.salt)}" }
                                                     }
                                                 }
                                             }
-                                            td { class: "col-fat", "{fmt_macro(food.fat)}" }
-                                            td { class: "col-carbs", "{fmt_macro(food.carbs)}" }
-                                            td { class: "col-protein", "{fmt_macro(food.protein)}" }
-                                            td { class: "col-fiber", "{fmt_macro(food.fiber)}" }
-                                            td { class: "col-fiber", "{fmt_macro(food.salt)}" }
-                                            td { class: "col-kcal", "{fmt_kcal(food.kcal)}" }
                                         }
                                     }
                                 }
@@ -443,10 +472,11 @@ pub fn FoodTableView(
                     }
                 }
                 div { class: "legend-row",
-                    span { class: "col-fat", "R = Rasva (g)" }
-                    span { class: "col-carbs", "HH = Hiilihydr. (g)" }
-                    span { class: "col-protein", "P = Proteiini (g)" }
-                    span { class: "col-fiber", "K = Kuitu (g)" }
+                    span { class: "col-fat", "R = Rasva" }
+                    span { class: "col-carbs", "HH = Hiilihydr." }
+                    span { class: "col-protein", "P = Proteiini" }
+                    span { class: "col-fiber", "K = Kuitu" }
+                    span { class: "col-kcal", "kcal, S = Energia, suola (/ 100 g / ml)" }
                 }
             }
         }

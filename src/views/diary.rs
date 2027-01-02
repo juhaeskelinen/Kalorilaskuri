@@ -110,13 +110,9 @@ pub fn DiaryView(
                         span { class: "summary-label col-fiber", "K (g)" }
                         span { class: "summary-value col-fiber", "{fmt_macro(totals.fiber)}" }
                     }
-                    div { class: "summary-cell",
-                        span { class: "summary-label col-fiber", "S (g)" }
-                        span { class: "summary-value col-fiber", "{fmt_macro(totals.salt)}" }
-                    }
-                    div { class: "summary-cell",
-                        span { class: "summary-label col-kcal", "kcal" }
-                        span { class: "summary-value col-kcal", "{fmt_kcal(totals.kcal)}" }
+                    div { class: "summary-cell summary-cell--wide",
+                        span { class: "summary-label col-kcal", "kcal, S" }
+                        span { class: "summary-value col-kcal", "{fmt_kcal(totals.kcal)}, {fmt_macro(totals.salt)}" }
                     }
                 }
             }
@@ -168,7 +164,7 @@ pub fn DiaryView(
 
                                                     rsx! {
                                                         tr { key: "{entry_id}",
-                                                            td { colspan: 6, class: "diary-entry-cell",
+                                                            td { colspan: 5, class: "diary-entry-cell",
                                                                 div { class: "item-name-cell",
                                                                     div { class: "item-name-row",
                                                                         span { class: "item-name", "{entry.food.name}" }
@@ -227,15 +223,14 @@ pub fn DiaryView(
                                                                     div { class: "diary-macro-value col-carbs", "{fmt_macro(m.carbs)}" }
                                                                     div { class: "diary-macro-value col-protein", "{fmt_macro(m.protein)}" }
                                                                     div { class: "diary-macro-value col-fiber", "{fmt_macro(m.fiber)}" }
-                                                                    div { class: "diary-macro-value col-fiber", "{fmt_macro(m.salt)}" }
-                                                                    div { class: "diary-macro-value col-kcal", "{fmt_kcal(m.kcal)}" }
+                                                                    div { class: "diary-macro-value col-kcal", "{fmt_kcal(m.kcal)}, {fmt_macro(m.salt)}" }
                                                                 }
                                                             }
                                                         }
 
                                                         if is_editing {
                                                             tr { key: "edit-{entry_id}",
-                                                                td { colspan: 7, class: "edit-row-cell",
+                                                                td { colspan: 5, class: "edit-row-cell",
                                                                     div { class: "food-edit-form",
                                                                         p { class: "ui-card-description", "Muokkaa / 100 g (tallentuu omiin)" }
                                                                         input {

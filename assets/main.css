@@ -224,7 +224,7 @@ body {
 /* Tabs */
 .ui-tabs-list {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1fr auto;
   background-color: var(--muted);
   border-radius: var(--radius);
   padding: 0.25rem;
@@ -371,7 +371,7 @@ body {
 .diary-row-actions {
   display: flex;
   align-items: center;
-  gap: 0.1rem;
+  gap: 0.25rem;
   margin-left: auto;
   flex-shrink: 0;
 }
@@ -386,9 +386,9 @@ body {
 
 .diary-macro-values {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.35rem;
-  margin-top: 0.45rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.6fr);
+  gap: 0.25rem;
+  margin-top: 0.4rem;
   text-align: center;
 }
 
@@ -396,6 +396,7 @@ body {
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .item-meta {
@@ -415,9 +416,13 @@ body {
 /* Diary Summary Strip */
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.7fr);
   gap: 0.25rem;
   text-align: center;
+}
+
+.summary-cell--wide .summary-value {
+  white-space: nowrap;
 }
 
 .summary-cell {
@@ -652,8 +657,35 @@ body {
   gap: 0.45rem;
 }
 
+.form-actions > :nth-child(2) {
+  margin-left: auto;
+}
+
 .edit-row-cell {
   padding: 0 !important;
   text-align: left !important;
   white-space: normal !important;
+}
+
+/* Live barcode scanner */
+.scanner-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  background-color: var(--muted);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+#live-barcode-reader {
+  width: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--radius) - 2px);
+  background-color: #000000;
+}
+
+#live-barcode-reader video {
+  width: 100% !important;
+  display: block;
 }

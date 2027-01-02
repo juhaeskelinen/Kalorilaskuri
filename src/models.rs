@@ -33,9 +33,9 @@ impl MealPeriod {
     pub fn label(self) -> &'static str {
         match self {
             MealPeriod::Aamu => "Aamu",
-            MealPeriod::Aamupaiva => "Aamupäivä",
+            MealPeriod::Aamupaiva => "Ap",
             MealPeriod::Paiva => "Päivä",
-            MealPeriod::Iltapaiva => "Iltapäivä",
+            MealPeriod::Iltapaiva => "Ip",
             MealPeriod::Ilta => "Ilta",
         }
     }
